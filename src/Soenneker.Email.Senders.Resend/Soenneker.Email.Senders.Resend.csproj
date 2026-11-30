@@ -48,8 +48,8 @@
     <ItemGroup>
         <PackageReference Include="Soenneker.Email.Senders.Abstract" Version="11.0.236" />
         <PackageReference Include="Soenneker.Extensions.Dictionaries.StringString" Version="11.0.45" />
-        <PackageReference Include="Soenneker.Resend.Emails" Version="11.0.447" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2800" />
+        <PackageReference Include="Soenneker.Resend.Emails" Version="11.0.448" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2801" />
         <PackageReference Include="Soenneker.Utils.Template" Version="11.0.474" />
     </ItemGroup>
 </Project>
