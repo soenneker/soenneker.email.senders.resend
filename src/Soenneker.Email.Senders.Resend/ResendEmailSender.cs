@@ -51,7 +51,8 @@ public sealed class ResendEmailSender : IEmailSender
     {
         if (!_enabled)
         {
-            _logger.LogDebug("{name} has been disabled from config", nameof(ResendEmailSender));
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("{name} has been disabled from config", nameof(ResendEmailSender));
             return Task.FromResult(false);
         }
 
@@ -67,7 +68,8 @@ public sealed class ResendEmailSender : IEmailSender
     {
         if (!_enabled)
         {
-            _logger.LogDebug("{name} has been disabled from config", nameof(ResendEmailSender));
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("{name} has been disabled from config", nameof(ResendEmailSender));
             return false;
         }
 
