@@ -13,7 +13,6 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Soenneker.Extensions.String;
-using Soenneker.Extensions.Dictionaries.StringString;
 using Soenneker.Enums.Email.Format;
 
 namespace Soenneker.Email.Senders.Resend;
@@ -111,14 +110,29 @@ public sealed class ResendEmailSender : IEmailSender
         if (message.ContentFileName != null)
             contentFilePath = ResolveResourceFile(_contentsRoot, message.ContentFileName, "content");
 
-        Dictionary<string, object> tokens = message.Tokens != null ? message.Tokens.ToObjectDictionary() : new Dictionary<string, object>();
-
+        Dictionary<string, object> tokens = message.Tokens is null
+            ? new Dictionary<string, object>(capacity: 1)
+            : CopyTokens(message.Tokens);
         tokens["subject"] = message.Subject;
 
         if (contentFilePath != null)
             return _templateUtil.RenderWithContent(templateFilePath, tokens, contentFilePath, "bodyText", message.Partials, cancellationToken);
 
         return _templateUtil.Render(templateFilePath, tokens, message.Partials, cancellationToken);
+    }
+
+    private static Dictionary<string, object> CopyTokens(Dictionary<string, string> source)
+    {
+        // The smallest dictionary already has room for three entries.
+        int capacity = source.Count;
+        if (capacity >= 3 && !source.ContainsKey("subject"))
+            capacity++;
+
+        var tokens = new Dictionary<string, object>(capacity, source.Comparer);
+        foreach (KeyValuePair<string, string> token in source)
+            tokens.Add(token.Key, token.Value);
+
+        return tokens;
     }
 
     private static string ResolveResourceFile(string fullRoot, string relativePath, string description)
