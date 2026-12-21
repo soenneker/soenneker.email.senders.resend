@@ -29,8 +29,11 @@ public sealed class ResendEmailSender : IEmailSender
     private const string _defaultTemplate = "default.html";
     private readonly string _defaultAddress;
     private readonly string _defaultName;
-    private readonly string _templatesRoot;
-    private readonly string _contentsRoot;
+    private readonly string _defaultFrom;
+    private static readonly string _resourcesRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "LocalResources", "Email"));
+    private static readonly string _templatesRoot = Path.Combine(_resourcesRoot, "Templates") + Path.DirectorySeparatorChar;
+    private static readonly string _contentsRoot = Path.Combine(_resourcesRoot, "Contents") + Path.DirectorySeparatorChar;
+    private static readonly string _defaultTemplatePath = Path.Combine(_templatesRoot, _defaultTemplate);
 
     public ResendEmailSender(IResendEmailsUtil resendEmailsUtil, IConfiguration configuration, ILogger<ResendEmailSender> logger, ITemplateUtil templateUtil)
     {
@@ -42,9 +45,7 @@ public sealed class ResendEmailSender : IEmailSender
         _defaultAddress = configuration.GetStringStrict("Email:DefaultAddress");
         _defaultName = configuration.GetStringStrict("Email:DefaultName");
 
-        string resourcesRoot = Path.Combine(AppContext.BaseDirectory, "LocalResources", "Email");
-        _templatesRoot = Path.Combine(resourcesRoot, "Templates");
-        _contentsRoot = Path.Combine(resourcesRoot, "Contents");
+        _defaultFrom = _defaultName.HasContent() ? $"{_defaultName} <{_defaultAddress}>" : _defaultAddress;
     }
 
     public Task<bool> Send(string messageContent, string type, CancellationToken cancellationToken = default)
@@ -78,7 +79,9 @@ public sealed class ResendEmailSender : IEmailSender
 
         string address = message.Address ?? _defaultAddress;
         string? name = message.Name ?? _defaultName;
-        string from = name.HasContent() ? $"{name} <{address}>" : address;
+        string from = message.Name is null && message.Address is null
+            ? _defaultFrom
+            : name.HasContent() ? $"{name} <{address}>" : address;
 
         List<string>? replyTo = null;
         if (message.ReplyTo.HasContent())
@@ -95,11 +98,13 @@ public sealed class ResendEmailSender : IEmailSender
         return providerId is not null;
     }
 
-    private async ValueTask<string> BuildHtml(EmailMessage message, CancellationToken cancellationToken)
+    private ValueTask<string> BuildHtml(EmailMessage message, CancellationToken cancellationToken)
     {
         message.TemplateFileName ??= _defaultTemplate;
 
-        string templateFilePath = ResolveResourceFile(_templatesRoot, message.TemplateFileName, "template");
+        string templateFilePath = message.TemplateFileName == _defaultTemplate
+            ? _defaultTemplatePath
+            : ResolveResourceFile(_templatesRoot, message.TemplateFileName, "template");
 
         string? contentFilePath = null;
 
@@ -111,16 +116,13 @@ public sealed class ResendEmailSender : IEmailSender
         tokens["subject"] = message.Subject;
 
         if (contentFilePath != null)
-            return await _templateUtil.RenderWithContent(templateFilePath, tokens, contentFilePath, "bodyText", message.Partials, cancellationToken)
-                                      .NoSync();
+            return _templateUtil.RenderWithContent(templateFilePath, tokens, contentFilePath, "bodyText", message.Partials, cancellationToken);
 
-        return await _templateUtil.Render(templateFilePath, tokens, message.Partials, cancellationToken)
-                                  .NoSync();
+        return _templateUtil.Render(templateFilePath, tokens, message.Partials, cancellationToken);
     }
 
-    private static string ResolveResourceFile(string root, string relativePath, string description)
+    private static string ResolveResourceFile(string fullRoot, string relativePath, string description)
     {
-        string fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
         string fullPath = Path.GetFullPath(Path.Combine(fullRoot, relativePath));
 
         if (!fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
